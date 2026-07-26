@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Gym Tracker</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --card:#1a1d24;
+    --card2:#20242c;
+    --border:#2a2e37;
+    --text:#f2f3f5;
+    --muted:#9aa0ac;
+    --accent:#5b8cff;
+    --easy:#3ddc84;
+    --medium:#ffc94d;
+    --hard:#ff5d5d;
+    --cat-arms:#5b8cff;
+    --cat-legs:#ff8a5b;
+    --cat-core:#c05bff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  #app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;position:relative;}
+
+  header.topbar{padding:18px 16px 10px;position:sticky;top:0;background:var(--bg);z-index:5;}
+  header.topbar h1{font-size:22px;margin:0;font-weight:700;}
+  header.topbar p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+
+  main{flex:1;padding:8px 16px 90px;overflow-y:auto;}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .cat-section{margin-bottom:22px;}
+  .cat-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 10px;}
+  .cat-dot{width:10px;height:10px;border-radius:50%;flex:none;}
+
+  .ex-card{background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:12px;display:flex;gap:12px;align-items:center;margin-bottom:10px;cursor:pointer;}
+  .ex-thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--card2);flex:none;}
+  .ex-thumb.placeholder{display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted);}
+  .ex-info{flex:1;min-width:0;}
+  .ex-name{font-weight:600;font-size:15px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ex-meta{font-size:12px;color:var(--muted);margin:0;}
+  .ex-arrow{color:var(--muted);font-size:18px;}
+
+  .empty-state{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px;line-height:1.6;}
+
+  .carousel{display:flex;align-items:center;gap:8px;}
+  .carousel-arrow{background:var(--card2);border:1px solid var(--border);color:var(--text);
+    width:34px;height:34px;border-radius:50%;font-size:18px;flex:none;display:flex;
+    align-items:center;justify-content:center;}
+  .carousel-arrow:disabled{opacity:.3;}
+  .carousel-card-slot{flex:1;min-width:0;}
+  .carousel-count{text-align:center;font-size:11px;color:var(--muted);margin-top:6px;}
+
+  .carousel-card{background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:12px;display:flex;gap:12px;align-items:center;cursor:pointer;}
+  .carousel-card .ex-thumb{width:64px;height:64px;}
+  .carousel--big .carousel-card{padding:18px;}
+  .carousel--big .carousel-card .ex-thumb{width:88px;height:88px;}
+  .carousel--big .ex-name{font-size:17px;}
+
+  .add-card{border:2px dashed var(--border);border-radius:14px;padding:16px;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);
+    font-size:13px;text-align:center;cursor:pointer;min-height:88px;}
+  .add-card .icon{font-size:26px;}
+  .carousel--big .add-card{min-height:130px;font-size:14px;}
+
+  .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;
+    width:60px;height:60px;border-radius:50%;background:var(--accent);color:white;
+    border:none;font-size:28px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(91,140,255,.45);z-index:10;max-width:480px;}
+
+  nav.tabbar{position:fixed;bottom:0;left:0;right:0;background:var(--card);
+    border-top:1px solid var(--border);display:flex;max-width:480px;margin:0 auto;z-index:8;
+    padding-bottom:env(safe-area-inset-bottom);}
+  nav.tabbar button{flex:1;background:none;border:none;color:var(--muted);padding:10px 0 8px;
+    font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;}
+  nav.tabbar button.active{color:var(--accent);}
+  nav.tabbar .ic{font-size:20px;}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
+    padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.03em;}
+  .badge.easy{background:rgba(61,220,132,.15);color:var(--easy);}
+  .badge.medium{background:rgba(255,201,77,.15);color:var(--medium);}
+  .badge.hard{background:rgba(255,93,93,.15);color:var(--hard);}
+
+  /* Detail view */
+  .detail-hero{width:100%;height:190px;border-radius:16px;object-fit:cover;background:var(--card2);margin-bottom:14px;}
+  .detail-hero.placeholder{display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--muted);}
+  .detail-title-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;}
+  .detail-title{font-size:20px;font-weight:700;margin:0;}
+  .cycle-pill{background:var(--card2);border:1px solid var(--border);border-radius:20px;
+    padding:5px 12px;font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;}
+  .detail-sub{color:var(--muted);font-size:13px;margin:0 0 18px;}
+
+  .section-label{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.04em;margin:0 0 10px;}
+
+  .log-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:16px;}
+  .row{display:flex;gap:10px;margin-bottom:10px;}
+  .field{flex:1;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  .field input{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);padding:10px;font-size:15px;}
+  .rating-row{display:flex;gap:8px;margin-bottom:12px;}
+  .rating-btn{flex:1;padding:10px 0;border-radius:10px;border:1px solid var(--border);
+    background:var(--card2);color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;}
+  .rating-btn.sel-easy{background:rgba(61,220,132,.15);color:var(--easy);border-color:var(--easy);}
+  .rating-btn.sel-medium{background:rgba(255,201,77,.15);color:var(--medium);border-color:var(--medium);}
+  .rating-btn.sel-hard{background:rgba(255,93,93,.15);color:var(--hard);border-color:var(--hard);}
+
+  .btn{width:100%;padding:13px;border-radius:12px;border:none;font-size:15px;font-weight:700;color:white;}
+  .btn-primary{background:var(--accent);}
+  .btn-ghost{background:var(--card2);color:var(--text);border:1px solid var(--border);}
+  .btn-outline-accent{background:transparent;border:1.5px solid var(--accent);color:var(--accent);}
+
+  .hist-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;
+    border-bottom:1px solid var(--border);}
+  .hist-item:last-child{border-bottom:none;}
+  .hist-left{font-size:14px;}
+  .hist-date{color:var(--muted);font-size:11px;}
+  .hist-weight{font-weight:700;}
+  .hist-cycle-tag{font-size:11px;color:var(--muted);}
+
+  .promo-banner{background:rgba(91,140,255,.1);border:1px solid rgba(91,140,255,.35);
+    border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:var(--accent);}
+
+  /* Add/modal sheet */
+  .sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;}
+  .sheet-overlay.active{display:block;}
+  .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:480px;
+    background:var(--card);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+    z-index:21;max-height:88vh;overflow-y:auto;}
+  .sheet-handle{width:36px;height:4px;background:var(--border);border-radius:3px;margin:0 auto 14px;}
+  .sheet h2{font-size:18px;margin:0 0 14px;}
+  .photo-box{width:100%;height:200px;border-radius:14px;border:2px dashed var(--border);
+    background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:var(--muted);font-size:13px;margin-bottom:16px;overflow:hidden;position:relative;cursor:pointer;}
+  .photo-box img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;}
+  .photo-box .icon{font-size:34px;margin-bottom:6px;}
+  .cat-choice-row{display:flex;gap:8px;margin-bottom:16px;}
+  .cat-choice{flex:1;padding:10px 4px;border-radius:12px;border:1.5px solid var(--border);
+    background:var(--card2);text-align:center;font-size:12px;font-weight:700;color:var(--muted);}
+  .cat-choice.sel-arms{border-color:var(--cat-arms);color:var(--cat-arms);background:rgba(91,140,255,.12);}
+  .cat-choice.sel-legs{border-color:var(--cat-legs);color:var(--cat-legs);background:rgba(255,138,91,.12);}
+  .cat-choice.sel-core{border-color:var(--cat-core);color:var(--cat-core);background:rgba(192,91,255,.12);}
+  .field-block{margin-bottom:16px;}
+  .field-block label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .field-block input{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);padding:12px;font-size:15px;}
+
+  .top-actions{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+  .back-btn{background:none;border:none;color:var(--accent);font-size:15px;padding:6px 0;}
+  .icon-btn{background:none;border:none;color:var(--muted);font-size:20px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar" id="topbar">
+    <h1 id="topbarTitle">Gym Tracker</h1>
+    <p id="topbarSub">Photograph a machine to log it</p>
+  </header>
+
+  <main id="main">
+
+    <!-- HOME VIEW -->
+    <section class="view active" id="view-home">
+      <div id="homeContent"></div>
+    </section>
+
+    <!-- DETAIL VIEW -->
+    <section class="view" id="view-detail">
+      <button class="back-btn" onclick="goHome()">&larr; Back</button>
+      <img class="detail-hero" id="detailHero" />
+      <div class="detail-title-row">
+        <h2 class="detail-title" id="detailName"></h2>
+        <div class="cycle-pill" id="detailCycle"></div>
+      </div>
+      <p class="detail-sub" id="detailCat"></p>
+
+      <div class="promo-banner" id="promoBanner" style="display:none;"></div>
+
+      <div class="log-card">
+        <p class="section-label">Log today's session</p>
+        <div class="row">
+          <div class="field">
+            <label>Weight (lbs)</label>
+            <input type="number" inputmode="decimal" id="inputWeight" placeholder="e.g. 90">
+          </div>
+        </div>
+        <div class="rating-row" id="ratingRow">
+          <button class="rating-btn" data-r="easy" onclick="selectRating('easy')">Easy</button>
+          <button class="rating-btn" data-r="medium" onclick="selectRating('medium')">Medium</button>
+          <button class="rating-btn" data-r="hard" onclick="selectRating('hard')">Hard</button>
+        </div>
+        <button class="btn btn-primary" onclick="logSession()">Save session</button>
+      </div>
+
+      <button class="btn btn-outline-accent" style="margin-bottom:18px;" onclick="promoteCycle()">Promote to next cycle &rarr;</button>
+
+      <p class="section-label">History</p>
+      <div class="log-card" id="historyList"></div>
+    </section>
+
+  </main>
+
+  <button class="fab" onclick="openAddSheet()">+</button>
+
+  <nav class="tabbar">
+    <button class="active" id="tab-home" onclick="switchTab('home')"><span class="ic">🏋️</span>All</button>
+    <button id="tab-arms" onclick="switchTab('arms')"><span class="ic">💪</span>Arms/Back</button>
+    <button id="tab-legs" onclick="switchTab('legs')"><span class="ic">🦵</span>Legs/Butt</button>
+    <button id="tab-core" onclick="switchTab('core')"><span class="ic">🧘</span>Core</button>
+  </nav>
+
+  <!-- ADD EXERCISE SHEET -->
+  <div class="sheet-overlay" id="addOverlay" onclick="closeAddSheetBg(event)">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <h2>New exercise</h2>
+
+      <div class="photo-box" id="photoBox" onclick="document.getElementById('photoInput').click()">
+        <div class="icon">📷</div>
+        <div>Tap to photograph the machine</div>
+      </div>
+      <input type="file" accept="image/*" capture="environment" id="photoInput" style="display:none;" onchange="onPhotoChosen(event)">
+
+      <div class="field-block">
+        <label>Exercise name</label>
+        <input type="text" id="newExName" placeholder="e.g. Leg Press">
+      </div>
+
+      <div class="field-block">
+        <label>Category</label>
+        <div class="cat-choice-row" id="catChoiceRow">
+          <div class="cat-choice" data-c="arms" onclick="chooseCat('arms')">Arms &amp; Back</div>
+          <div class="cat-choice" data-c="legs" onclick="chooseCat('legs')">Legs &amp; Butt</div>
+          <div class="cat-choice" data-c="core" onclick="chooseCat('core')">Core</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="saveNewExercise()">Add exercise</button>
+      <button class="btn btn-ghost" style="margin-top:8px;" onclick="closeAddSheet()">Cancel</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'gymTrackerData_v1';
+const CATS = {
+  arms: {label:'Arms & Back', color:'var(--cat-arms)', tab:'tab-arms'},
+  legs: {label:'Legs & Butt', color:'var(--cat-legs)', tab:'tab-legs'},
+  core: {label:'Core', color:'var(--cat-core)', tab:'tab-core'}
+};
+
+let state = loadState();
+let currentTab = 'home';
+let currentDetailId = null;
+let pendingPhoto = null;
+let pendingCat = null;
+let carouselIndex = { arms:0, legs:0, core:0 };
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return { exercises: [] };
+}
+function saveState(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function uid(){ return 'ex_' + Date.now() + '_' + Math.floor(Math.random()*10000); }
+
+function switchTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('nav.tabbar button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  document.getElementById('topbarSub').textContent = tab==='home' ? 'Photograph a machine to log it' : CATS[tab].label + ' exercises';
+  renderHome();
+  showView('home');
+}
+
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelector('nav.tabbar').style.display = name==='home' ? 'flex' : 'none';
+  document.querySelector('.fab').style.display = name==='home' ? 'flex' : 'none';
+}
+
+function goHome(){
+  showView('home');
+  document.getElementById('topbarTitle').textContent = 'Gym Tracker';
+}
+
+function renderHome(){
+  const container = document.getElementById('homeContent');
+  if(currentTab === 'home'){
+    container.innerHTML = ['arms','legs','core'].map(catKey=>categorySectionHtml(catKey,false)).join('');
+    ['arms','legs','core'].forEach(catKey=>renderCarouselCard(catKey));
+  } else {
+    container.innerHTML = categorySectionHtml(currentTab,true);
+    renderCarouselCard(currentTab);
+  }
+}
+
+function categorySectionHtml(catKey, big){
+  return `<div class="cat-section">
+    <div class="cat-title"><span class="cat-dot" style="background:${CATS[catKey].color}"></span>${CATS[catKey].label}</div>
+    <div class="carousel ${big?'carousel--big':''}">
+      <button class="carousel-arrow" id="arrow-left-${catKey}" onclick="carouselNav('${catKey}',-1)">‹</button>
+      <div class="carousel-card-slot" id="carousel-${catKey}"></div>
+      <button class="carousel-arrow" id="arrow-right-${catKey}" onclick="carouselNav('${catKey}',1)">›</button>
+    </div>
+    <div class="carousel-count" id="count-${catKey}"></div>
+  </div>`;
+}
+
+function getCatExercises(catKey){
+  return state.exercises.filter(e=>e.cat===catKey);
+}
+
+function clampCarouselIndex(catKey){
+  const maxIndex = getCatExercises(catKey).length; // add-card slot index
+  if(carouselIndex[catKey] > maxIndex) carouselIndex[catKey] = maxIndex;
+  if(carouselIndex[catKey] < 0) carouselIndex[catKey] = 0;
+}
+
+function carouselNav(catKey, dir){
+  clampCarouselIndex(catKey);
+  const maxIndex = getCatExercises(catKey).length;
+  let idx = carouselIndex[catKey] + dir;
+  if(idx < 0) idx = 0;
+  if(idx > maxIndex) idx = maxIndex;
+  carouselIndex[catKey] = idx;
+  renderCarouselCard(catKey);
+}
+
+function renderCarouselCard(catKey){
+  clampCarouselIndex(catKey);
+  const list = getCatExercises(catKey);
+  const idx = carouselIndex[catKey];
+  const slot = document.getElementById('carousel-'+catKey);
+  if(!slot) return;
+  const total = list.length + 1;
+
+  if(idx < list.length){
+    const ex = list[idx];
+    slot.innerHTML = carouselCardHtml(ex);
+  } else {
+    slot.innerHTML = `<div class="add-card" onclick="openAddSheet('${catKey}')">
+      <div class="icon">📷</div>
+      <div>Take pic of machine to add to this group</div>
+    </div>`;
+  }
+  const countEl = document.getElementById('count-'+catKey);
+  if(countEl) countEl.textContent = (idx+1) + ' / ' + total;
+  const leftBtn = document.getElementById('arrow-left-'+catKey);
+  const rightBtn = document.getElementById('arrow-right-'+catKey);
+  if(leftBtn) leftBtn.disabled = idx===0;
+  if(rightBtn) rightBtn.disabled = idx===total-1;
+}
+
+function carouselCardHtml(ex){
+  const lastSession = ex.sessions[ex.sessions.length-1];
+  const thumb = ex.photo
+    ? `<img class="ex-thumb" src="${ex.photo}" />`
+    : `<div class="ex-thumb placeholder">🏋️</div>`;
+  const meta = lastSession
+    ? `Cycle ${ex.cycle} · Last: ${lastSession.weight} lbs · ${cap(lastSession.rating)}`
+    : `Cycle ${ex.cycle} · No sessions logged`;
+  return `<div class="carousel-card" onclick="openDetail('${ex.id}')">
+    ${thumb}
+    <div class="ex-info">
+      <p class="ex-name">${escapeHtml(ex.name)}</p>
+      <p class="ex-meta">${meta}</p>
+    </div>
+    <span class="ex-arrow">›</span>
+  </div>`;
+}
+
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+// ---- Add exercise sheet ----
+function openAddSheet(presetCat){
+  pendingPhoto = null;
+  pendingCat = presetCat || null;
+  document.getElementById('newExName').value = '';
+  document.getElementById('photoBox').innerHTML = `<div class="icon">📷</div><div>Tap to photograph the machine</div>`;
+  document.querySelectorAll('.cat-choice').forEach(c=>c.classList.remove('sel-arms','sel-legs','sel-core'));
+  if(pendingCat){
+    const chip = document.querySelector(`.cat-choice[data-c="${pendingCat}"]`);
+    if(chip) chip.classList.add('sel-'+pendingCat);
+  }
+  document.getElementById('addOverlay').classList.add('active');
+}
+function closeAddSheet(){
+  document.getElementById('addOverlay').classList.remove('active');
+}
+function closeAddSheetBg(e){
+  if(e.target.id === 'addOverlay') closeAddSheet();
+}
+function onPhotoChosen(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    pendingPhoto = ev.target.result;
+    document.getElementById('photoBox').innerHTML = `<img src="${pendingPhoto}" />`;
+  };
+  reader.readAsDataURL(file);
+}
+function chooseCat(cat){
+  pendingCat = cat;
+  document.querySelectorAll('.cat-choice').forEach(c=>c.classList.remove('sel-arms','sel-legs','sel-core'));
+  document.querySelector(`.cat-choice[data-c="${cat}"]`).classList.add('sel-'+cat);
+}
+function saveNewExercise(){
+  const name = document.getElementById('newExName').value.trim();
+  if(!name){ alert('Enter an exercise name.'); return; }
+  if(!pendingCat){ alert('Choose a category.'); return; }
+  const ex = {
+    id: uid(),
+    name,
+    cat: pendingCat,
+    photo: pendingPhoto,
+    cycle: 1,
+    sessions: []
+  };
+  state.exercises.push(ex);
+  saveState();
+  closeAddSheet();
+  renderHome();
+}
+
+// ---- Detail view ----
+let selectedRating = null;
+function openDetail(id){
+  currentDetailId = id;
+  const ex = state.exercises.find(e=>e.id===id);
+  document.getElementById('detailHero').src = ex.photo || '';
+  document.getElementById('detailHero').style.display = ex.photo ? 'block' : 'none';
+  document.getElementById('detailName').textContent = ex.name;
+  document.getElementById('detailCat').textContent = CATS[ex.cat].label;
+  document.getElementById('detailCycle').textContent = 'Cycle ' + ex.cycle;
+  document.getElementById('inputWeight').value = '';
+  selectedRating = null;
+  document.querySelectorAll('.rating-btn').forEach(b=>b.classList.remove('sel-easy','sel-medium','sel-hard'));
+
+  renderPromoBanner(ex);
+  renderHistory(ex);
+  document.getElementById('topbarTitle').textContent = ex.name;
+  showView('detail');
+}
+
+function renderPromoBanner(ex){
+  const banner = document.getElementById('promoBanner');
+  const recent = ex.sessions.slice(-3);
+  const allEasy = recent.length >= 2 && recent.every(s=>s.rating==='easy');
+  if(allEasy){
+    banner.style.display = 'block';
+    banner.textContent = `Last ${recent.length} sessions rated Easy — looks ready to promote to Cycle ${ex.cycle+1}.`;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function selectRating(r){
+  selectedRating = r;
+  document.querySelectorAll('.rating-btn').forEach(b=>{
+    b.classList.remove('sel-easy','sel-medium','sel-hard');
+    if(b.dataset.r === r) b.classList.add('sel-'+r);
+  });
+}
+
+function logSession(){
+  const ex = state.exercises.find(e=>e.id===currentDetailId);
+  const weight = parseFloat(document.getElementById('inputWeight').value);
+  if(isNaN(weight)){ alert('Enter the weight lifted.'); return; }
+  if(!selectedRating){ alert('Select a difficulty rating.'); return; }
+  ex.sessions.push({
+    date: new Date().toISOString(),
+    weight,
+    rating: selectedRating,
+    cycle: ex.cycle
+  });
+  saveState();
+  openDetail(ex.id); // refresh
+}
+
+function promoteCycle(){
+  const ex = state.exercises.find(e=>e.id===currentDetailId);
+  if(!confirm(`Promote "${ex.name}" from Cycle ${ex.cycle} to Cycle ${ex.cycle+1}?`)) return;
+  ex.cycle += 1;
+  saveState();
+  openDetail(ex.id);
+}
+
+function renderHistory(ex){
+  const container = document.getElementById('historyList');
+  if(ex.sessions.length === 0){
+    container.innerHTML = `<div class="empty-state" style="padding:16px 0;">No sessions logged yet.</div>`;
+    return;
+  }
+  const rows = ex.sessions.slice().reverse().map(s=>{
+    const d = new Date(s.date);
+    const dateStr = d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return `<div class="hist-item">
+      <div class="hist-left">
+        <div class="hist-weight">${s.weight} lbs</div>
+        <div class="hist-date">${dateStr} · Cycle ${s.cycle}</div>
+      </div>
+      <span class="badge ${s.rating}">${s.rating}</span>
+    </div>`;
+  }).join('');
+  container.innerHTML = rows;
+}
+
+// init
+renderHome();
+</script>
+</body>
+</html>
